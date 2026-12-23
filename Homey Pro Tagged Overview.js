@@ -46,7 +46,10 @@ const showVirtual = true; // Show amount of virtual devices
 const showIR = true; // Show amount of Infra Red devices
 const showZwave = true; // Show amount of Z-Wave devices
 const showZigbee = true; // Show amount of ZigBee devices
+const showMatterThread = true; // Show amount of Matter over Thread devices
+const showMatterWifi = true; // Show amount of Matter over WiFi devices
 const showHomeyBridge = true; // Show amount of Homey Bridge devices
+const showHomeyPortal = true; // Show amount of Homey Portal devices
 const showGroupDevices = true; // Show amount of group devices
 const showOtherDevices = true; // Show amount of other devices
 const showTotalDevices = true; // Show amount of total devices
@@ -56,8 +59,8 @@ const showTotalDevices = true; // Show amount of total devices
 const returnableObject = {};
 const returnableString = [];
 
-returnableObject['Script_version'] = 'v1.7.1';
-if (showHeaders) returnableString.push('--------------- Homey Pro Tagged Overview v1.7.1 --------------');
+returnableObject['Script_version'] = 'v1.8.0';
+if (showHeaders) returnableString.push('--------------- Homey Pro Tagged Overview v1.8.0 --------------');
 
 if (showName) {
   await Homey.system.getSystemName()
@@ -533,7 +536,7 @@ if (showDevices) {
 
   if (showHeaders) returnableString.push(stringSeparator + '----------------- Devices -------------------');
 
-  let allDevices = 0, other = 0, homeyBridge = 0, zwaveDevices = [], zwaveNodes = [], zwaveRouterDevices = [], zwaveBatteryDevices = [], zwaveSxDevices = [], zwaveS0Devices = [], zwaveS2AuthDevices = [], zwaveS2UnauthDevices = [], unavailableDevices = [], groupDevices = {}, deviceUpdates = {}, devicesUpdated = {};
+  let allDevices = 0, other = 0, homeyBridge = 0, zwaveDevices = [], zwaveNodes = [], zwaveRouterDevices = [], zwaveBatteryDevices = [], zwaveSxDevices = [], zwaveS0Devices = [], zwaveS2AuthDevices = [], zwaveS2UnauthDevices = [], unavailableDevices = [], groupDevices = {}, deviceUpdates = {}, devicesUpdated = {}, homeyPortal = [], matterThreadDevices = [], matterWifiDevices = [];
 
   await Homey.devices.getDevices()
     .then(result => {
@@ -602,11 +605,22 @@ if (showDevices) {
           }
         }
 
-        if (device.driverId.includes('infraredbasic') || device.driverId.includes('homey:virtualdriverinfrared')) {
+        if (device.driverId.includes('infraredbasic') || device.driverId.includes('virtualdriverinfrared')) {
           irNames.push(device.name);
         }
-        else if (device.driverId.includes('homey:virtualdriverbridge')) {
+        else if (device.flags.includes('matter')) {
+          if (device.settings.mtr_network_type.includes('Thread')) {
+            matterThreadDevices.push(device.name);
+          }
+          else {
+            matterWifiDevices.push(device.name);
+          }
+        }
+        else if (device.driverId.includes('virtualdriverbridge')) {
           homeyBridge++;
+        }
+        else if (device.driverId.includes('virtualdriverportal')) {
+          homeyPortal.push(device.name);
         }
         else if (virtualDeviceApps.some(app => app === device.driverUri || device.driverId.includes(app))) {
           virtualNames.push(device.name);
@@ -654,10 +668,10 @@ if (showDevices) {
         }
       });
 
-      allDevices = Object.keys(groupDevices).length + virtualNames.length + irNames.length + zwaveDevices.length + other + homeyBridge;
+      allDevices = Object.keys(groupDevices).length + virtualNames.length + irNames.length + zwaveDevices.length + other + homeyBridge + homeyPortal.length + matterThreadDevices.length + matterWifiDevices.length;
 
       if (homeyPlatformVersion === 2) {
-        if (showDeviceUpdates && homeyPlatformVersion === 2) {
+        if (showDeviceUpdates) {
           returnableObject['Devices']['Update'] = {}
           returnableObject['Devices']['Update']['Overview'] = Object.keys(deviceUpdates).length + ' Updatable devices';
           returnableObject['Devices']['Update']['Total'] = Object.keys(deviceUpdates).length;
@@ -666,7 +680,7 @@ if (showDevices) {
           returnableObject['Devices']['Update']['Devices'] = deviceUpdates;
           returnableString.push(Object.keys(deviceUpdates).length + ' Updatable devices');
         }
-        if (showDeviceUpdateHistory && homeyPlatformVersion === 2) {
+        if (showDeviceUpdateHistory) {
           returnableObject['Devices']['Updated'] = {}
           returnableObject['Devices']['Updated']['Overview'] = Object.keys(devicesUpdated).length + ' Updated devices';
           returnableObject['Devices']['Updated']['Total'] = Object.keys(devicesUpdated).length;
@@ -788,11 +802,38 @@ if (showDevices) {
     allDevices += zigbeeDevices.length;
   };
 
-  if (showHomeyBridge) {
+  if (homeyPlatformVersion === 2) {
+    if (showMatterThread || showMatterWifi) returnableObject['Devices']['Matter'] = {};
+
+    if (showMatterThread) {
+      returnableObject['Devices']['Matter']['Thread'] = {};
+      returnableObject['Devices']['Matter']['Thread']['Overview'] = matterThreadDevices.length + ' Matter over Thread devices';
+      returnableObject['Devices']['Matter']['Thread']['Total'] = matterThreadDevices.length;
+      returnableObject['Devices']['Matter']['Thread']['Names'] = matterThreadDevices;
+      returnableString.push(matterThreadDevices.length + ' Matter over Thread devices');
+    }
+    if (showMatterWifi) {
+      returnableObject['Devices']['Matter']['Wifi'] = {};
+      returnableObject['Devices']['Matter']['Wifi']['Overview'] = matterWifiDevices.length + ' Matter over WiFi devices';
+      returnableObject['Devices']['Matter']['Wifi']['Total'] = matterWifiDevices.length;
+      returnableObject['Devices']['Matter']['Wifi']['Names'] = matterWifiDevices;
+      returnableString.push(matterWifiDevices.length + ' Matter over WiFi devices');
+    }
+  }
+
+  if (homeyPlatformVersion === 2 && showHomeyBridge) {
     returnableObject['Devices']['Homey_Bridge'] = {};
     returnableObject['Devices']['Homey_Bridge']['Overview'] = homeyBridge + ' Homey Bridges';
     returnableObject['Devices']['Homey_Bridge']['Total'] = homeyBridge;
     returnableString.push(homeyBridge + ' Homey Bridges');
+  }
+
+  if (homeyPlatformVersion === 2 && showHomeyPortal) {
+    returnableObject['Devices']['Homey_Portal'] = {};
+    returnableObject['Devices']['Homey_Portal']['Overview'] = homeyPortal.length + ' Homey Portals';
+    returnableObject['Devices']['Homey_Portal']['Total'] = homeyPortal.length;
+    returnableObject['Devices']['Homey_Portal']['Names'] = homeyPortal;
+    returnableString.push(homeyPortal.length + ' Homey Portals');
   }
 
   if (showOtherDevices) {

@@ -21,6 +21,7 @@ const showMoods = false; // Names of all Moods
 const showDeviceUpdates = false; // Names of all updatable devices and their current/available version (HP 2023+ only)
 const showDeviceUpdateHistory = false; // Names of all updated devices and their current version (HP 2023+ only)
 const showUnavailableDevices = false; // Names of devices that are marked unavailable
+const showPortalDevices = false; // Names of all Homey Portal devices
 const showZwaveDevices = false; // Names and Node ID of all Z-Wave devices
 const showZwaveRouterDevices = false; // Names and Node ID of Z-Wave router devices
 const showZwaveUnsecureDevices = false; // Names and Node ID of unsecure Z-Wave devices
@@ -35,12 +36,14 @@ const showZigbeeRouter = false; // Names of ZigBee: router devices
 const showZigbeeEndDevice = false; // Names of ZigBee: end device devices
 const showZigbeeUnknown = false; // Names of ZigBee: unknown type devices
 const showZigbeeLastSeen = false; // Show additional: the last seen time and date (HP 2023+ only)
+const showMatterThreadDevices = false; // Names of all Matter over Thread devices
+const showMatterWifiDevices = false; // Names of all Matter over WiFi devices
 const showVirtualDevices = false; // Names of all Virtual devices
 const showIRDevices = false; // Names of all InfraRed devices
 const showGroupDevices = false; // Names of all group devices and its containing devices
 // ================= Don't edit anything below here =================
 
-log('--------------- Homey Pro Overview v1.23 --------------');
+log('--------------- Homey Pro Overview v1.24.0 --------------');
 
 await Homey.system.getSystemName()
   .then(result => log('Homey name:', result))
@@ -440,7 +443,7 @@ await Homey.apps.getAppSettings({ id: 'net.i-dev.betterlogic' })
   });
 
 log('\r\n----------------- Devices -------------------');
-let allDevices = 0, other = 0, homeyBridge = 0, zwaveDevices = [], zwaveNodes = [], zwaveRouterDevices = [], zwaveBatteryDevices = [], zwaveSxDevices = [], zwaveS0Devices = [], zwaveS2AuthDevices = [], zwaveS2UnauthDevices = [], unavailableDevices = [], groupDevices = {}, groupedDevices = 0, deviceUpdates = {}, devicesUpdated = {};
+let allDevices = 0, other = 0, homeyBridge = 0, homeyPortal = [], zwaveDevices = [], zwaveNodes = [], zwaveRouterDevices = [], zwaveBatteryDevices = [], zwaveSxDevices = [], zwaveS0Devices = [], zwaveS2AuthDevices = [], zwaveS2UnauthDevices = [], unavailableDevices = [], groupDevices = {}, groupedDevices = 0, deviceUpdates = {}, devicesUpdated = {}, matterThreadDevices = [], matterWifiDevices = [];
 
 await Homey.devices.getDevices()
   .then(result => {
@@ -511,10 +514,21 @@ await Homey.devices.getDevices()
         }
       }
 
-      if (device.driverId.includes('infraredbasic') || device.driverId.includes('homey:virtualdriverinfrared')) {
+      if (device.driverId.includes('virtualdriverportal')) {
+        homeyPortal.push(device.name);
+      }
+      else if (device.flags.includes('matter')) {
+        if (device.settings.mtr_network_type.includes('Thread')) {
+          matterThreadDevices.push(device.name);
+        }
+        else {
+          matterWifiDevices.push(device.name);
+        }
+      }
+      else if (device.driverId.includes('infraredbasic') || device.driverId.includes('virtualdriverinfrared')) {
         irNames.push(device.name);
       }
-      else if (device.driverId.includes('homey:virtualdriverbridge')) {
+      else if (device.driverId.includes('virtualdriverbridge')) {
         homeyBridge++;
       }
       else if (virtualDeviceApps.some(app => app === device.driverUri || device.driverId.includes(app))) {
@@ -560,7 +574,7 @@ await Homey.devices.getDevices()
       }
     });
 
-    allDevices = Object.keys(groupDevices).length + virtualNames.length + irNames.length + zwaveDevices.length + other + homeyBridge;
+    allDevices = Object.keys(groupDevices).length + virtualNames.length + irNames.length + zwaveDevices.length + other + homeyBridge + homeyPortal.length + matterThreadDevices.length + matterWifiDevices.length;
 
     if (homeyPlatformVersion === 2) {
       log(Object.keys(deviceUpdates).length, 'Updatable devices');
@@ -607,12 +621,47 @@ await Homey.devices.getDevices()
         });
         log('---------------------------------------------')
       }
+
+      log(matterThreadDevices.length, 'Matter over Thread devices');
+      if (showMatterThreadDevices) {
+        log('---------------------------------------------')
+        log('Matter over Thread devices:');
+        log(matterThreadDevices.sort((a, b) => a - b).join('\r\n'));
+        log('---------------------------------------------')
+      }
+
+      log(matterWifiDevices.length, 'Matter over WiFi devices');
+      if (showMatterWifiDevices) {
+        log('---------------------------------------------')
+        log('Matter over WiFi devices:');
+        log(matterWifiDevices.sort((a, b) => a - b).join('\r\n'));
+        log('---------------------------------------------')
+      }
+
+      log(homeyPortal.length, 'Homey Portals');
+      if (showPortalDevices) {
+        log('---------------------------------------------')
+        log('Homey Portals:');
+        log(homeyPortal.sort((a, b) => a - b).join('\r\n'));
+        log('---------------------------------------------')
+      }
     }
     else {
       if (showGroupDevices) {
-        log('Group devices is unsupported');
+        log('Group devices are unsupported');
+      }
+      if (showMatterThreadDevices) {
+        log('Matter over Thread devices are unsupported');
+      }
+      if (showMatterWifiDevices) {
+        log('Matter over WiFi devices are unsupported');
+      }
+      if (showPortalDevices) {
+        log('Homey Portal is unsupported');
       }
     }
+
+    log(homeyBridge, 'Homey Bridges');
 
     log(virtualNames.length, 'Virtual devices');
     if (showVirtualDevices) {
@@ -774,7 +823,6 @@ if (zigbee) {
   allDevices += zigbeeDevices.length;
 };
 
-log(homeyBridge, 'Homey bridges');
 log(other, 'Other devices');
 log(allDevices, 'Total devices')
 
